@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AURA OS — 3D Flagship Store &amp; Experience Counter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b1120;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .glass-dark {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(2, 6, 23, 0.38);
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.25);
+    }
+    .lighting-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 38%, #f97316 66%, #6366f1 100%);
+      outline: none;
+      cursor: pointer;
+    }
+    .lighting-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    .lighting-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pill-btn {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pill-btn.active {
+      background: #0ea5e9;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.45);
+    }
+    .phone-chip.active {
+      background: rgba(14, 165, 233, 0.92);
+      color: #ffffff;
+      border-color: rgba(125, 211, 252, 0.7);
+    }
+    .walk-btn:active, .walk-btn.pressed {
+      background: rgba(14, 165, 233, 0.85);
+      color: #ffffff;
+      transform: scale(0.94);
+    }
+    #tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      transform: translate(-50%, -130%);
+      transition: opacity 0.14s ease;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-enter {
+      animation: fadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="tooltip" class="hidden opacity-0 glass-dark text-white px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap">
+    <div id="tooltip-title" class="font-semibold text-sky-300"></div>
+    <div id="tooltip-sub" class="text-[11px] text-slate-300"></div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand -->
+    <div class="glass-dark rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto shrink-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/30">
+        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="text-white font-bold text-xs sm:text-sm tracking-tight leading-none">AURA OS</div>
+        <div class="text-[10px] text-sky-300 font-medium tracking-wider uppercase mt-0.5">3D Flagship Store &middot; v19.3</div>
+      </div>
+    </div>
+
+    <!-- Camera Presets (Desktop & Tablet) -->
+    <nav class="hidden lg:flex items-center gap-1 glass-dark rounded-full p-1 pointer-events-auto">
+      <button type="button" data-cam="overview" class="cam-preset pill-btn active px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">Store View</button>
+      <button type="button" data-cam="counter" class="cam-preset pill-btn px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">Counter Laptop</button>
+      <button type="button" data-cam="companions" class="cam-preset pill-btn px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">AI Companions</button>
+      <button type="button" data-cam="cores" class="cam-preset pill-btn px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">GPU Cores</button>
+      <button type="button" data-cam="live2d" class="cam-preset pill-btn px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">Live 2D</button>
+      <button type="button" data-cam="reel" class="cam-preset pill-btn px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white">Reel Orbit</button>
+    </nav>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+      <button type="button" id="btn-sound" class="glass-dark text-slate-200 hover:text-white rounded-full px-3 py-2 text-xs font-semibold flex items-center gap-1.5 transition" title="Toggle Chime Sound">
+        <svg id="icon-sound-off" class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg id="icon-sound-on" class="w-3.5 h-3.5 text-sky-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <span id="sound-label" class="hidden sm:inline">Sound Off</span>
+      </button>
+
+      <button type="button" id="btn-open-laptop" class="glass-dark text-sky-300 hover:text-white hover:border-sky-400/50 rounded-full px-3 py-2 text-xs font-semibold flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="12" rx="2"></rect>
+          <path d="M2 20h20"></path>
+        </svg>
+        <span class="hidden sm:inline">Laptop Login</span>
+      </button>
+
+      <button type="button" id="btn-get-pass" class="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white rounded-full px-3.5 py-2 text-xs font-bold shadow-lg shadow-sky-500/30 transition">
+        Get Pass &middot; &#8377;50
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Camera Strip -->
+  <div class="fixed top-16 left-3 right-3 z-20 flex lg:hidden justify-center pointer-events-none">
+    <div class="glass-dark rounded-full p-1 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <button type="button" data-cam="overview" class="cam-preset pill-btn active px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">Store</button>
+      <button type="button" data-cam="counter" class="cam-preset pill-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">Counter</button>
+      <button type="button" data-cam="companions" class="cam-preset pill-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">Companions</button>
+      <button type="button" data-cam="cores" class="cam-preset pill-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">GPU</button>
+      <button type="button" data-cam="live2d" class="cam-preset pill-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">Live 2D</button>
+      <button type="button" data-cam="reel" class="cam-preset pill-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 whitespace-nowrap">Reel</button>
+    </div>
+  </div>
+
+  <!-- Walk D-Pad (Bottom-Left) for Free Movement Anywhere -->
+  <div class="fixed bottom-4 left-3 z-20 pointer-events-auto hidden sm:flex flex-col items-center gap-1 glass-dark rounded-2xl p-2">
+    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold mb-0.5">Walk</div>
+    <button type="button" data-walk="fwd" class="walk-btn w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center transition" title="Walk Forward (W)">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </button>
+    <div class="flex items-center gap-1">
+      <button type="button" data-walk="left" class="walk-btn w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center transition" title="Walk Left (A)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button type="button" data-walk="back" class="walk-btn w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center transition" title="Walk Back (S)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <button type="button" data-walk="right" class="walk-btn w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 flex items-center justify-center transition" title="Walk Right (D)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <div class="fixed bottom-3 left-3 sm:left-36 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+    <!-- Quick Phone & Counter Selector -->
+    <div class="glass-dark rounded-full p-1 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <button type="button" data-phone="0" class="phone-chip active px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">Home Core</button>
+      <button type="button" data-phone="9" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">Live 2D</button>
+      <button type="button" data-phone="5" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">MAYA</button>
+      <button type="button" data-phone="6" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">NOVA</button>
+      <button type="button" data-phone="7" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">LYRA</button>
+      <button type="button" data-phone="8" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">MYRA</button>
+      <button type="button" data-phone="1" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">ULTRON</button>
+      <button type="button" data-phone="2" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">JARVIS</button>
+      <button type="button" data-phone="3" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">ARGUS</button>
+      <button type="button" data-phone="4" class="phone-chip px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-200 border border-transparent whitespace-nowrap transition">24-Step Auto</button>
+      <button type="button" id="chip-counter" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-sky-300 bg-sky-500/15 border border-sky-400/35 hover:bg-sky-500/30 whitespace-nowrap transition">Counter Laptop</button>
+    </div>
+
+    <!-- Lighting + Movement Helper Bar -->
+    <div class="glass-dark rounded-2xl px-4 py-2 w-full max-w-md pointer-events-auto">
+      <div class="flex items-center justify-between text-[11px] mb-1">
+        <span class="text-slate-300 font-semibold">Store Lighting</span>
+        <span id="lighting-label" class="text-sky-300 font-semibold">Golden Sunset &middot; 6:15 PM</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle>
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+        </svg>
+        <input id="lighting-slider" type="range" min="0" max="100" value="44" class="lighting-slider" aria-label="Store Lighting Time" />
+        <svg class="w-3.5 h-3.5 text-indigo-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </div>
+      <div class="text-[10px] text-slate-400 text-center mt-1">
+        Click floor or use WASD to walk anywhere &middot; Drag to look &middot; Tap any phone or counter laptop
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone Inspector Side Drawer -->
+  <aside id="inspector-drawer" class="fixed top-16 right-3 bottom-24 z-30 w-[calc(100%-1.5rem)] sm:w-80 glass-panel rounded-3xl p-5 flex flex-col justify-between hidden modal-enter overflow-y-auto">
+    <div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="insp-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-700">Live Demo</span>
+          <h2 id="insp-title" class="text-lg font-extrabold text-slate-900 mt-1.5 leading-tight">AURA OS Home Core</h2>
+          <p id="insp-subtitle" class="text-xs text-slate-500 mt-0.5">Pearl-Clay UI &middot; Native Kotlin</p>
+        </div>
+        <button type="button" id="btn-close-inspector" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition" aria-label="Close Inspector">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="mt-3.5 rounded-2xl bg-slate-950 p-2.5 flex justify-center border border-slate-200 shadow-inner">
+        <canvas id="inspector-preview" width="220" height="400" class="w-36 h-64 rounded-xl object-contain"></canvas>
+      </div>
+
+      <p id="insp-desc" class="text-xs text-slate-600 leading-relaxed mt-3.5"></p>
+
+      <div id="insp-specs" class="mt-3 space-y-1.5"></div>
+    </div>
+
+    <div class="mt-4 pt-3 border-t border-slate-200 flex flex-col gap-2">
+      <button type="button" id="btn-insp-buy" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-sky-500/25 transition">
+        Buy Founding Pass &middot; &#8377;50
+      </button>
+      <button type="button" id="btn-insp-laptop" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+        Go to Counter Laptop (Login / Download)
+      </button>
+    </div>
+  </aside>
+
+  <!-- Counter Laptop Portal Modal (Login -> AURA OS -> Pay or Download) -->
+  <div id="laptop-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/70 backdrop-blur-md p-3 sm:p-6">
+    <div class="w-full max-w-2xl rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden modal-enter flex flex-col max-h-[92vh]">
+      <!-- Laptop Top Window Chrome -->
+      <div class="px-5 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span class="ml-2 text-xs font-semibold text-slate-300 tracking-tight">AURA OS Counter Terminal &middot; auraos.app</span>
+        </div>
+        <button type="button" id="btn-close-laptop" class="text-slate-400 hover:text-white text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 transition">
+          Close
+        </button>
+      </div>
+
+      <!-- Laptop Screen Content -->
+      <div class="p-5 sm:p-6 overflow-y-auto text-slate-100">
+        <!-- STEP 1: LOGIN VIEW -->
+        <div id="laptop-login-view" class="max-w-md mx-auto py-3">
+          <div class="flex flex-col items-center text-center mb-6">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/30 mb-3">
+              <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"></path>
+              </svg>
+            </div>
+            <h2 class="text-xl font-extrabold text-white">Sign In to AURA OS</h2>
+            <p class="text-xs text-slate-400 mt-1">Log in at the Flagship Counter to boot AURA OS, activate your Founding Pass, or download the APK directly.</p>
+          </div>
+
+          <form id="laptop-login-form" class="space-y-3.5">
+            <div>
+              <label for="login-name" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Full Name</label>
+              <input id="login-name" type="text" required placeholder="e.g. Tahir Siddique" value="Tahir Siddique" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="login-email" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Email Address</label>
+              <input id="login-email" type="email" required placeholder="you@gmail.com" value="founder@auraos.app" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition">
+              Launch AURA OS on Counter Laptop
+            </button>
+          </form>
+        </div>
+
+        <!-- STEP 2: AURA OS BOOTED DASHBOARD (PAY OR DOWNLOAD) -->
+        <div id="laptop-os-view" class="hidden space-y-5">
+          <!-- OS Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center font-extrabold text-white text-sm" id="os-user-avatar">TS</div>
+              <div>
+                <div class="text-sm font-bold text-white" id="os-user-greeting">Welcome, Tahir Siddique</div>
+                <div class="text-[11px] text-emerald-400 font-medium" id="os-user-email">founder@auraos.app &middot; AURA OS v19.3.0 Online</div>
+              </div>
+            </div>
+            <button type="button" id="btn-laptop-logout" class="text-[11px] font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800 transition">Sign Out</button>
+          </div>
+
+          <!-- Companions Included Strip -->
+          <div class="rounded-2xl bg-slate-800/70 border border-slate-700/70 p-3.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-2">Included in AURA OS v19.3.0</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div class="rounded-xl bg-slate-900/90 px-2 py-2 border border-slate-700/60">
+                <div class="text-xs font-bold text-rose-300">MAYA</div>
+                <div class="text-[10px] text-slate-400">Empathetic AI</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/90 px-2 py-2 border border-slate-700/60">
+                <div class="text-xs font-bold text-violet-300">NOVA</div>
+                <div class="text-[10px] text-slate-400">Cosmic Core</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/90 px-2 py-2 border border-slate-700/60">
+                <div class="text-xs font-bold text-amber-300">LYRA</div>
+                <div class="text-[10px] text-slate-400">Emotional Voice</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/90 px-2 py-2 border border-slate-700/60">
+                <div class="text-xs font-bold text-emerald-300">MYRA</div>
+                <div class="text-[10px] text-slate-400">Daily Co-Pilot</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/90 px-2 py-2 border border-slate-700/60 col-span-2 sm:col-span-1">
+                <div class="text-xs font-bold text-sky-300">LIVE 2D</div>
+                <div class="text-[10px] text-slate-400">Avatar Mode</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Action Cards: PAY vs DIRECT DOWNLOAD -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Path A: Pay Founding Pass -->
+            <div class="rounded-2xl bg-gradient-to-b from-sky-950/80 to-slate-900 border border-sky-500/40 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">Founding Pass</span>
+                  <span class="text-lg font-extrabold text-white">&#8377;50</span>
+                </div>
+                <h3 class="text-sm font-bold text-white mt-2">Pay &amp; Unlock Full Access</h3>
+                <p class="text-xs text-slate-300 mt-1 leading-relaxed">Activate your January Founding Pass with priority updates, BYOK Gemini API support, and verified founder badge.</p>
+              </div>
+              <button type="button" id="btn-laptop-pay" class="mt-4 w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow-lg shadow-sky-500/25 transition">
+                Pay &#8377;50 Now
+              </button>
+            </div>
+
+            <!-- Path B: Direct Free Download -->
+            <div class="rounded-2xl bg-slate-800/60 border border-slate-700 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Direct APK</span>
+                  <span class="text-lg font-extrabold text-emerald-400">Free</span>
+                </div>
+                <h3 class="text-sm font-bold text-white mt-2">Download AURA OS Directly</h3>
+                <p class="text-xs text-slate-300 mt-1 leading-relaxed">Skip payment for now and download the official AURA OS v19.3.0 Android build directly from our release portal.</p>
+              </div>
+              <div class="mt-4 space-y-2">
+                <button type="button" id="btn-laptop-download" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                  Download AURA_OS_v19.3.apk
+                </button>
+                <div id="download-progress-wrap" class="hidden">
+                  <div class="flex justify-between text-[10px] text-emerald-300 font-semibold mb-1">
+                    <span id="download-status-text">Preparing package...</span>
+                    <span id="download-pct">0%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="download-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout / Founding Pass Modal -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 modal-enter max-h-[90vh] overflow-y-auto">
+      <div id="checkout-form-view">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-full">New Year 2027 Launch</span>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-2">AURA OS Founding Pass</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Includes Maya, Nova, Lyra, Myra, Live 2D &amp; GPU Cores</p>
+          </div>
+          <button type="button" id="btn-close-checkout" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-4">
+          <button type="button" data-tier="founding" class="tier-card text-left p-3 rounded-2xl border-2 border-sky-500 bg-sky-50/70 transition">
+            <div class="text-xs font-bold text-slate-900">Founding Pass</div>
+            <div class="text-lg font-extrabold text-sky-600 mt-0.5">&#8377;50</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">BYOK Gemini API</div>
+          </button>
+          <button type="button" data-tier="creator" class="tier-card text-left p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition">
+            <div class="text-xs font-bold text-slate-900">Creator Edition</div>
+            <div class="text-lg font-extrabold text-slate-900 mt-0.5">&#8377;199</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">All Themes + Priority</div>
+          </button>
+        </div>
+
+        <form id="checkout-form" class="mt-4 space-y-3">
+          <div>
+            <label for="co-name" class="block text-[11px] font-semibold text-slate-600 mb-1">Your Name</label>
+            <input id="co-name" type="text" required placeholder="Full Name" value="Tahir Siddique" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="co-email" class="block text-[11px] font-semibold text-slate-600 mb-1">Email for APK &amp; Pass Key</label>
+            <input id="co-email" type="email" required placeholder="you@gmail.com" value="founder@auraos.app" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="co-upi" class="block text-[11px] font-semibold text-slate-600 mb-1">Payment Method</label>
+            <select id="co-upi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 bg-white focus:outline-none focus:border-sky-500">
+              <option value="UPI">UPI Instant Pay (GPay / PhonePe / Paytm)</option>
+              <option value="Card">Debit / Credit Card</option>
+            </select>
+          </div>
+          <button type="submit" id="btn-submit-checkout" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition">
+            Complete Order &middot; &#8377;50
+          </button>
+        </form>
+      </div>
+
+      <!-- Receipt View -->
+      <div id="checkout-receipt-view" class="hidden text-center py-2">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </div>
+        <h3 class="text-lg font-extrabold text-slate-900 mt-3">Founding Pass Activated</h3>
+        <p id="receipt-summary" class="text-xs text-slate-500 mt-1"></p>
+
+        <div class="mt-4 p-3.5 rounded-2xl bg-slate-900 text-left">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Pass Activation ID</div>
+          <div class="flex items-center justify-between gap-2 mt-1">
+            <code id="receipt-pass-id" class="text-sm font-bold text-sky-400 tracking-wider">AURA-2027-XXXX</code>
+            <button type="button" id="btn-copy-pass" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-semibold transition">Copy</button>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-2">
+          <button type="button" id="btn-receipt-download" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+            Download AURA OS v19.3 APK Now
+          </button>
+          <button type="button" id="btn-done-receipt" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+            Back to 3D Store
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden glass-dark text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. APP STATE & CATALOG (10 LIVE PHONES + COUNTER LAPTOP)
+      // =========================================================================
+      const PHONES = [
+        {
+          id: 0,
+          name: 'AURA OS Home Core',
+          shortName: 'Home Core',
+          badge: 'Hero Pedestal',
+          subtitle: 'Pearl-Clay UI · Cute Sky-Drive Cursor',
+          accent: '#0ea5e9',
+          desc: 'The flagship Pearl-Clay home interface powered by Gemini Live voice, human-hand curved cursor physics, and zero-latency foreground app awareness.',
+          specs: [
+            ['Interface', 'Pearl-Clay Material 3'],
+            ['Cursor Engine', 'Minimum-Jerk Curved Physics'],
+            ['Voice Mode', 'Gemini Live Continuous Audio']
+          ],
+          pos: { x: -1.8, y: 1.0, z: -0.4 },
+          rotY: 0.14,
+          isPedestal: true,
+          ringColor: 0x38bdf8,
+          mode: 'home'
+        },
+        {
+          id: 1,
+          name: 'ULTRON Crimson Core',
+          shortName: 'ULTRON',
+          badge: 'GPU Core 01',
+          subtitle: 'High-Voltage Crimson Electric Engine',
+          accent: '#ef4444',
+          desc: 'High-energy crimson 3D electric orb with live plasma arcs, aggressive tactical voice cadence, and instant task execution.',
+          specs: [
+            ['Visual Core', 'Crimson Plasma Arc Shader'],
+            ['Frame Rate', '60 FPS Hardware Accelerated'],
+            ['Response Style', 'Direct Command Execution']
+          ],
+          pos: { x: -5.8, y: 0.92, z: -3.5 },
+          rotY: 0.55,
+          isPedestal: false,
+          mode: 'ultron'
+        },
+        {
+          id: 2,
+          name: 'JARVIS Sapphire Arc',
+          shortName: 'JARVIS',
+          badge: 'GPU Core 02',
+          subtitle: 'Precision Sapphire Arc Reactor HUD',
+          accent: '#3b82f6',
+          desc: 'Concentric sapphire holographic reactor core engineered for technical workflows, live diagnostics, and structured system briefings.',
+          specs: [
+            ['Visual Core', 'Multi-Ring Arc Reactor'],
+            ['Telemetry', 'Live CPU & Context HUD'],
+            ['Response Style', 'Analytical Assistant']
+          ],
+          pos: { x: -5.8, y: 0.92, z: -1.7 },
+          rotY: 0.45,
+          isPedestal: false,
+          mode: 'jarvis'
+        },
+        {
+          id: 3,
+          name: 'ARGUS Emerald Hex',
+          shortName: 'ARGUS',
+          badge: 'GPU Core 03',
+          subtitle: 'Vision Radar & Screen Guard Lattice',
+          accent: '#10b981',
+          desc: 'Emerald hexagonal radar core built for screen perception, Set-of-Mark UI verification, and hands-free PIN/Pattern unlock.',
+          specs: [
+            ['Visual Core', 'Emerald Hexagonal Scanner'],
+            ['Guard Layer', 'Before/After UI Tree Hash'],
+            ['Privacy', 'AES-256 Local Keystore']
+          ],
+          pos: { x: -5.8, y: 0.92, z: 1.5 },
+          rotY: 0.35,
+          isPedestal: false,
+          mode: 'argus'
+        },
+        {
+          id: 4,
+          name: '24-Step Pro Automation',
+          shortName: '24-Step Auto',
+          badge: 'Autonomy Engine',
+          subtitle: 'Multi-App Agentic Phone Control',
+          accent: '#6366f1',
+          desc: 'Executes complex multi-step Android tasks across apps with automatic screen deduplication, Set-of-Mark targeting, and smart narration.',
+          specs: [
+            ['Max Chain', '24 Autonomous Steps'],
+            ['Verification', 'Action Guard Hash Check'],
+            ['Narration', '3.5s Smart Throttle Gate']
+          ],
+          pos: { x: -5.8, y: 0.92, z: 3.3 },
+          rotY: 0.25,
+          isPedestal: false,
+          mode: 'auto'
+        },
+        {
+          id: 5,
+          name: 'MAYA Companion AI',
+          shortName: 'MAYA',
+          badge: 'AI Persona 01',
+          subtitle: 'Warm Empathetic Voice Companion',
+          accent: '#f43f5e',
+          desc: 'Maya delivers deeply natural, warm conversational support with expressive emotional pacing, memory continuity, and calming voice prosody.',
+          specs: [
+            ['Personality', 'Warm & Empathetic'],
+            ['Voice Engine', 'Adaptive Emotional Delivery'],
+            ['Best For', 'Daily Chat & Personal Support']
+          ],
+          pos: { x: 5.8, y: 0.92, z: -3.5 },
+          rotY: -0.55,
+          isPedestal: false,
+          mode: 'maya'
+        },
+        {
+          id: 6,
+          name: 'NOVA Cosmic AI',
+          shortName: 'NOVA',
+          badge: 'AI Persona 02',
+          subtitle: 'Futuristic Research & Deep Reasoning',
+          accent: '#a855f7',
+          desc: 'Nova specializes in fast synthesis, coding help, brainstorming, and futuristic neural insights with a glowing cosmic violet interface.',
+          specs: [
+            ['Personality', 'Sharp & Visionary'],
+            ['Intelligence', 'Gemini Live + Deep Context'],
+            ['Best For', 'Coding, Strategy & Research']
+          ],
+          pos: { x: 5.8, y: 0.92, z: -1.7 },
+          rotY: -0.45,
+          isPedestal: false,
+          mode: 'nova'
+        },
+        {
+          id: 7,
+          name: 'LYRA Emotional Voice',
+          shortName: 'LYRA',
+          badge: 'AI Persona 03',
+          subtitle: 'Poetic & Expressive EVI-Style Cadence',
+          accent: '#f59e0b',
+          desc: 'Lyra brings expressive rhythm, storytelling, shayari, and nuanced vocal pauses with golden-indigo harmonic ribbon visuals.',
+          specs: [
+            ['Personality', 'Poetic & Expressive'],
+            ['Vocal Tech', 'Emotion-Aware Pacing'],
+            ['Best For', 'Stories, Poetry & Creative Flow']
+          ],
+          pos: { x: 5.8, y: 0.92, z: 1.5 },
+          rotY: -0.35,
+          isPedestal: false,
+          mode: 'lyra'
+        },
+        {
+          id: 8,
+          name: 'MYRA Daily Co-Pilot',
+          shortName: 'MYRA',
+          badge: 'AI Persona 04',
+          subtitle: 'Smart Productivity & Routine Organizer',
+          accent: '#14b8a6',
+          desc: 'Myra keeps your day organized with quick reminders, app launches, focus timers, and crisp pearl-mint visual cards.',
+          specs: [
+            ['Personality', 'Focused & Organized'],
+            ['Workflow', 'Smart App & Task Launcher'],
+            ['Best For', 'Schedules, Notes & Quick Actions']
+          ],
+          pos: { x: 5.8, y: 0.92, z: 3.3 },
+          rotY: -0.25,
+          isPedestal: false,
+          mode: 'myra'
+        },
+        {
+          id: 9,
+          name: 'AURA Live 2D Avatar',
+          shortName: 'Live 2D',
+          badge: 'Hero Showcase',
+          subtitle: 'Real-Time Animated Live 2D Companion',
+          accent: '#ec4899',
+          desc: 'Interactive Live 2D companion running directly on-device with natural eye blinking, breathing motion, head sway, and real-time voice lip-sync.',
+          specs: [
+            ['Avatar Engine', 'Live 2D Real-Time Canvas'],
+            ['Expressions', 'Blink, Breath & Lip-Sync'],
+            ['Server Cost', 'Zero (100% On-Device Render)']
+          ],
+          pos: { x: 1.8, y: 1.0, z: -0.4 },
+          rotY: -0.14,
+          isPedestal: true,
+          ringColor: 0xec4899,
+          mode: 'live2d'
+        }
+      ];
+
+      const appState = {
+        soundEnabled: false,
+        lightingValue: 44,
+        selectedPhoneId: 0,
+        selectedTier: 'founding',
+        activePreset: 'overview',
+        reelMode: false,
+        laptopLoggedIn: false,
+        laptopUser: { name: 'Tahir Siddique', email: 'founder@auraos.app' },
+        passActivated: false,
+        passId: null
+      };
+
+      // =========================================================================
+      // 2. WEB AUDIO SOFT BELL CHIME (PORTED FROM AURA OS)
+      // =========================================================================
+      let audioCtx = null;
+      function playBellChime(freqA, freqB) {
+        if (!appState.soundEnabled) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          [freqA || 660, freqB || 990].forEach(function (f, idx) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.07, now + idx * 0.08 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.35);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.38);
+          });
+        } catch (e) {
+          // Ignore audio restrictions
+        }
+      }
+
+      // =========================================================================
+      // 3. THREE.JS SCENE, RENDERER & LIGHTING
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeef2f7);
+      scene.fog = new THREE.Fog(0xeef2f7, 22, 46);
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 80);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.88;
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0xd6cfc7, 0.85);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
+      sunLight.position.set(8, 12, 7);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 36;
+      const d = 14;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const accentLightCyan = new THREE.PointLight(0x38bdf8, 0.8, 14);
+      accentLightCyan.position.set(-1.8, 3.6, -0.4);
+      scene.add(accentLightCyan);
+
+      const accentLightPink = new THREE.PointLight(0xec4899, 0.75, 14);
+      accentLightPink.position.set(1.8, 3.6, -0.4);
+      scene.add(accentLightPink);
+
+      const counterLight = new THREE.PointLight(0x6366f1, 0.85, 12);
+      counterLight.position.set(0, 3.4, -5.6);
+      scene.add(counterLight);
+
+      // =========================================================================
+      // 4. PROCEDURAL TEXTURES FOR SHOWROOM ARCHITECTURE
+      // =========================================================================
+      function createMarbleFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#e5e9f0';
+        ctx.fillRect(0, 0, 512, 512);
+        // Subtle marble veins
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 16; i++) {
+          ctx.beginPath();
+          ctx.moveTo(Math.random() * 512, Math.random() * 512);
+          ctx.bezierCurveTo(
+            Math.random() * 512, Math.random() * 512,
+            Math.random() * 512, Math.random() * 512,
+            Math.random() * 512, Math.random() * 512
+          );
+          ctx.stroke();
+        }
+        // Clean tile grout lines
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, 254, 254);
+        ctx.strokeRect(257, 1, 254, 254);
+        ctx.strokeRect(1, 257, 254, 254);
+        ctx.strokeRect(257, 257, 254, 254);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(11, 9);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createWallSignTexture(title, subtitle, bg, accent) {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg || '#0c1830';
+        ctx.fillRect(0, 0, 1024, 256);
+        ctx.strokeStyle = accent || '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(10, 10, 1004, 236);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 84px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 512, 128);
+        ctx.fillStyle = accent || '#38bdf8';
+        ctx.font = '700 30px Inter, sans-serif';
+        ctx.fillText(subtitle, 512, 188);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createPlaqueTexture(name, sub, accent) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 256, 96);
+        ctx.fillStyle = accent || '#38bdf8';
+        ctx.fillRect(0, 0, 256, 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 28px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(name, 128, 48);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 16px Inter, sans-serif';
+        ctx.fillText(sub, 128, 76);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // =========================================================================
+      // 5. BUILD SPACIOUS FLAGSHIP SHOWROOM ARCHITECTURE (22m x 18m)
+      // =========================================================================
+      const floorGeo = new THREE.PlaneGeometry(24, 20);
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: createMarbleFloorTexture(),
+        roughness: 0.25,
+        metalness: 0.08
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.receiveShadow = true;
+      floorMesh.name = 'store-floor';
+      scene.add(floorMesh);
+
+      // Floor walk-target ripple ring
+      const walkRipple = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.28, 32),
+        new THREE.MeshBasicMaterial({ color: 0x0ea5e9, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      walkRipple.rotation.x = -Math.PI / 2;
+      walkRipple.position.y = 0.02;
+      scene.add(walkRipple);
+      let walkRippleAge = 1;
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
+      const oakMat = new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.55, metalness: 0.04 });
+      const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.72 });
+      const pearlClayMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ec, roughness: 0.45, metalness: 0.06 });
+
+      // Back Wall
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 7.2, 0.35), wallMat);
+      backWall.position.set(0, 3.6, -8.8);
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      // Left & Right Warm Accent Walls
+      const sideWallMat = new THREE.MeshStandardMaterial({ color: 0xf6e6d4, roughness: 0.8 });
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7.2, 20), sideWallMat);
+      leftWall.position.set(-11.5, 3.6, 1.0);
+      leftWall.receiveShadow = true;
+      scene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7.2, 20), sideWallMat);
+      rightWall.position.set(11.5, 3.6, 1.0);
+      rightWall.receiveShadow = true;
+      scene.add(rightWall);
+
+      // Skylight Ceiling Beams
+      const ceilingGroup = new THREE.Group();
+      for (let z = -7; z <= 7; z += 3.5) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(23, 0.25, 0.45), pearlClayMat);
+        beam.position.set(0, 7.0, z);
+        ceilingGroup.add(beam);
+      }
+      scene.add(ceilingGroup);
+
+      // Oak Vertical Slats on Back Wall (Left & Right of Center Sign)
+      const slatGeo = new THREE.BoxGeometry(0.18, 6.2, 0.14);
+      for (let x = -10.2; x <= 10.2; x += 0.46) {
+        if (Math.abs(x) < 3.6) continue;
+        const slat = new THREE.Mesh(slatGeo, oakMat);
+        slat.position.set(x, 3.2, -8.56);
+        slat.castShadow = true;
+        slat.receiveShadow = true;
+        scene.add(slat);
+      }
+
+      // Main Glowing AURA OS Wall Sign
+      const mainSign = new THREE.Mesh(
+        new THREE.BoxGeometry(6.6, 1.65, 0.16),
+        new THREE.MeshStandardMaterial({
+          map: createWallSignTexture('AURA OS', 'AUTONOMOUS AI FLAGSHIP STORE', '#0c1830', '#38bdf8'),
+          emissive: new THREE.Color(0x0ea5e9),
+          emissiveIntensity: 0.22,
+          roughness: 0.3
+        })
+      );
+      mainSign.position.set(0, 4.75, -8.52);
+      scene.add(mainSign);
+
+      // Wing Signage (Left: GPU CORES & AUTO, Right: AI COMPANIONS)
+      const leftWingSign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 0.85, 0.1),
+        new THREE.MeshStandardMaterial({
+          map: createWallSignTexture('GPU CORES & AUTO', 'ULTRON · JARVIS · ARGUS · 24-STEP', '#0f172a', '#38bdf8'),
+          roughness: 0.35
+        })
+      );
+      leftWingSign.position.set(-11.26, 4.2, -0.2);
+      leftWingSign.rotation.y = Math.PI / 2;
+      scene.add(leftWingSign);
+
+      const rightWingSign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 0.85, 0.1),
+        new THREE.MeshStandardMaterial({
+          map: createWallSignTexture('AI COMPANIONS', 'MAYA · NOVA · LYRA · MYRA', '#0f172a', '#f472b6'),
+          roughness: 0.35
+        })
+      );
+      rightWingSign.position.set(11.26, 4.2, -0.2);
+      rightWingSign.rotation.y = -Math.PI / 2;
+      scene.add(rightWingSign);
+
+      // Corner Architectural Planters
+      function addPlanter(x, z) {
+        const g = new THREE.Group();
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.4, 0.72, 24), pearlClayMat);
+        pot.position.y = 0.36;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        g.add(pot);
+        const foliage = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.68, 2),
+          new THREE.MeshStandardMaterial({ color: 0x34a853, roughness: 0.7 })
+        );
+        foliage.position.y = 1.24;
+        foliage.castShadow = true;
+        g.add(foliage);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+      addPlanter(-9.6, -7.2);
+      addPlanter(9.6, -7.2);
+      addPlanter(-9.6, 5.8);
+      addPlanter(9.6, 5.8);
+
+      // =========================================================================
+      // 6. DISPLAY TABLES & HERO PEDESTALS
+      // =========================================================================
+      function addGalleryTable(x, z, rotY) {
+        const g = new THREE.Group();
+        // Table top: height 0.10, top surface at y = 0.92
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.10, 3.4), oakMat);
+        top.position.y = 0.87;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        g.add(top);
+
+        // Two sculptural tapered pedestal legs
+        [-1.0, 1.0].forEach(function (lz) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.82, 24), pearlClayMat);
+          leg.position.set(0, 0.41, lz);
+          leg.castShadow = true;
+          leg.receiveShadow = true;
+          g.add(leg);
+        });
+
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY || 0;
+        scene.add(g);
+      }
+
+      // Left Wing Tables (GPU Cores + Auto)
+      addGalleryTable(-5.8, -2.6, 0);
+      addGalleryTable(-5.8, 2.4, 0);
+
+      // Right Wing Tables (Maya, Nova, Lyra, Myra)
+      addGalleryTable(5.8, -2.6, 0);
+      addGalleryTable(5.8, 2.4, 0);
+
+      // Twin Center Hero Pedestals (Home Core + Live 2D Avatar)
+      const heroRings = [];
+      function addHeroPedestal(x, z, ringColor) {
+        const g = new THREE.Group();
+        // Pedestal top surface at y = 1.00
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.18, 1.0, 40), pearlClayMat);
+        body.position.y = 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.03, 0.032, 16, 64),
+          new THREE.MeshBasicMaterial({ color: ringColor })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 1.005;
+        g.add(ring);
+        heroRings.push(ring);
+
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+      addHeroPedestal(-1.8, -0.4, 0x38bdf8);
+      addHeroPedestal(1.8, -0.4, 0xec4899);
+
+      // =========================================================================
+      // 7. FLAGSHIP EXPERIENCE & CHECKOUT COUNTER + INTERACTIVE 3D LAPTOP
+      // =========================================================================
+      const counterGroup = new THREE.Group();
+      counterGroup.position.set(0, 0, -5.6);
+
+      // Main Pearl-Clay Counter Body (top at y = 0.96)
+      const counterBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.96, 1.15), pearlClayMat);
+      counterBase.position.y = 0.48;
+      counterBase.castShadow = true;
+      counterBase.receiveShadow = true;
+      counterGroup.add(counterBase);
+
+      // Warm Oak Countertop (height 0.08, top surface cleanly at y = 1.04)
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), oakMat);
+      counterTop.position.y = 1.00;
+      counterTop.castShadow = true;
+      counterTop.receiveShadow = true;
+      counterGroup.add(counterTop);
+
+      // Glowing Front Accent Strip
+      const counterGlowStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(4.36, 0.045, 0.03),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      counterGlowStrip.position.set(0, 0.92, 0.58);
+      counterGroup.add(counterGlowStrip);
+
+      // Front Counter Emblem Sign
+      const counterSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.8, 0.55),
+        new THREE.MeshBasicMaterial({
+          map: createWallSignTexture('EXPERIENCE COUNTER', 'LOGIN · AURA OS · PAY OR DOWNLOAD', '#0f172a', '#38bdf8')
+        })
+      );
+      counterSign.position.set(0, 0.52, 0.585);
+      counterGroup.add(counterSign);
+
+      // 3D OPEN LAPTOP ON COUNTER (sitting flush at y = 1.04)
+      const laptopGroup = new THREE.Group();
+      laptopGroup.position.set(0, 1.04, 0.05);
+
+      const laptopMetal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.8 });
+      const laptopDark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.3 });
+
+      // Laptop Base
+      const lpBase = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 0.58), laptopMetal);
+      lpBase.position.y = 0.015;
+      lpBase.castShadow = true;
+      lpBase.receiveShadow = true;
+      laptopGroup.add(lpBase);
+
+      // Keyboard recess
+      const lpKeys = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.008, 0.28), laptopDark);
+      lpKeys.position.set(0, 0.032, -0.05);
+      laptopGroup.add(lpKeys);
+
+      // Trackpad
+      const lpPad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.006, 0.14), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.5 }));
+      lpPad.position.set(0, 0.032, 0.18);
+      laptopGroup.add(lpPad);
+
+      // Hinged Laptop Screen Lid (tilted cleanly back, bottom edge right at hinge y = 0.03, z = -0.28)
+      const lpHinge = new THREE.Group();
+      lpHinge.position.set(0, 0.03, -0.27);
+      lpHinge.rotation.x = -0.22;
+
+      const lpLid = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.56, 0.024), laptopMetal);
+      lpLid.position.set(0, 0.28, 0);
+      lpLid.castShadow = true;
+      lpHinge.add(lpLid);
+
+      // Live Animated Laptop Screen CanvasTexture
+      const laptopCanvas = document.createElement('canvas');
+      laptopCanvas.width = 512;
+      laptopCanvas.height = 320;
+      const laptopCtx = laptopCanvas.getContext('2d');
+      const laptopTex = new THREE.CanvasTexture(laptopCanvas);
+      laptopTex.encoding = THREE.sRGBEncoding;
+
+      const lpScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.80, 0.50),
+        new THREE.MeshBasicMaterial({ map: laptopTex })
+      );
+      lpScreen.position.set(0, 0.28, 0.014);
+      lpHinge.add(lpScreen);
+
+      laptopGroup.add(lpHinge);
+
+      // Invisible generous hit-box for easy clicking on laptop
+      const laptopHitMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.8, 0.8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      laptopHitMesh.position.set(0, 0.35, 0);
+      laptopHitMesh.userData = { type: 'laptop', title: 'AURA OS Counter Laptop', sub: 'Click to Login · Pay or Download APK' };
+      laptopGroup.add(laptopHitMesh);
+
+      counterGroup.add(laptopGroup);
+
+      // Small glowing NFC Pass Terminal beside laptop on counter
+      const nfcStand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.32), darkMetalMat);
+      nfcStand.position.set(1.25, 1.07, 0.1);
+      nfcStand.castShadow = true;
+      counterGroup.add(nfcStand);
+      const nfcGlow = new THREE.Mesh(
+        new THREE.RingGeometry(0.08, 0.11, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+      );
+      nfcGlow.rotation.x = -Math.PI / 2;
+      nfcGlow.position.set(1.25, 1.105, 0.1);
+      counterGroup.add(nfcGlow);
+
+      scene.add(counterGroup);
+
+      // =========================================================================
+      // 8. BUILD ALL 10 3D SMARTPHONES ON PRECISION DOCK STANDS (ZERO CLIPPING!)
+      // =========================================================================
+      const interactiveMeshes = [laptopHitMesh];
+      const phoneScreenEntries = [];
+
+      const phoneFrameMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.22, metalness: 0.78 });
+      const standMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.76 });
+
+      PHONES.forEach(function (cfg) {
+        const group = new THREE.Group();
+        // Position group cleanly ON TOP of table/pedestal surface (y = cfg.pos.y)
+        group.position.set(cfg.pos.x, cfg.pos.y, cfg.pos.z);
+        group.rotation.y = cfg.rotY;
+
+        const isHero = cfg.isPedestal;
+        const phoneW = isHero ? 0.72 : 0.60;
+        const phoneH = isHero ? 1.42 : 1.18;
+        const phoneD = 0.065;
+        const tilt = 0.22; // tilts backward cleanly around X
+
+        // 1. Precision Anodized Aluminum Stand Base (bottom flush at y = 0.0)
+        const basePlate = new THREE.Mesh(new THREE.BoxGeometry(phoneW * 0.85, 0.03, 0.44), standMat);
+        basePlate.position.set(0, 0.015, 0);
+        basePlate.castShadow = true;
+        basePlate.receiveShadow = true;
+        group.add(basePlate);
+
+        // 2. Angled Support Riser Spine behind phone
+        const riser = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.06), standMat);
+        riser.position.set(0, 0.22, -0.10);
+        riser.rotation.x = -tilt;
+        riser.castShadow = true;
+        group.add(riser);
+
+        // 3. Front Cradle Lip (top at y = 0.09)
+        const cradle = new THREE.Mesh(new THREE.BoxGeometry(phoneW * 0.78, 0.035, 0.11), darkMetalMat);
+        cradle.position.set(0, 0.075, 0.08);
+        group.add(cradle);
+
+        // 4. Exact vertical clearance math so bottom corner of tilted phone sits at y = 0.10 (NEVER sinks into table!)
+        const halfDrop = (phoneH / 2) * Math.cos(tilt) + (phoneD / 2) * Math.sin(tilt);
+        const phoneCenterY = 0.10 + halfDrop;
+
+        const phoneHolder = new THREE.Group();
+        phoneHolder.position.set(0, phoneCenterY, 0.01);
+        phoneHolder.rotation.x = -tilt;
+
+        // Phone Chassis
+        const body = new THREE.Mesh(new THREE.BoxGeometry(phoneW, phoneH, phoneD), phoneFrameMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        phoneHolder.add(body);
+
+        // Live Screen CanvasTexture
+        const scrCanvas = document.createElement('canvas');
+        scrCanvas.width = 256;
+        scrCanvas.height = 480;
+        const scrCtx = scrCanvas.getContext('2d');
+        const scrTex = new THREE.CanvasTexture(scrCanvas);
+        scrTex.encoding = THREE.sRGBEncoding;
+
+        const screenMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(phoneW - 0.055, phoneH - 0.065),
+          new THREE.MeshBasicMaterial({ map: scrTex })
+        );
+        screenMesh.position.z = phoneD / 2 + 0.002;
+        phoneHolder.add(screenMesh);
+
+        // Generous clickable hit volume
+        const hitMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(phoneW + 0.16, phoneH + 0.14, 0.28),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.userData = { type: 'phone', phoneId: cfg.id, title: cfg.name, sub: cfg.subtitle };
+        phoneHolder.add(hitMesh);
+        interactiveMeshes.push(hitMesh);
+
+        group.add(phoneHolder);
+
+        // 5. Front Spec Nameplate Plaque sitting flush on table
+        const plaque = new THREE.Mesh(
+          new THREE.BoxGeometry(0.56, 0.16, 0.03),
+          new THREE.MeshBasicMaterial({ map: createPlaqueTexture(cfg.shortName, cfg.badge, cfg.accent) })
+        );
+        plaque.position.set(0, 0.08, 0.36);
+        plaque.rotation.x = -0.45;
+        group.add(plaque);
+
+        scene.add(group);
+        phoneScreenEntries.push({
+          cfg: cfg,
+          canvas: scrCanvas,
+          ctx: scrCtx,
+          tex: scrTex,
+          group: group,
+          holder: phoneHolder
+        });
+      });
+
+      // Subtle floating ambient dust motes
+      const particleCount = 110;
+      const pPos = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 20;
+        pPos[i * 3 + 1] = 0.6 + Math.random() * 5.6;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.055, transparent: true, opacity: 0.45 });
+      const dustPoints = new THREE.Points(pGeo, pMat);
+      scene.add(dustPoints);
+
+      // =========================================================================
+      // 9. LIVE 30 HZ SCREEN RENDERERS (ALL 10 PHONES + COUNTER LAPTOP)
+      // =========================================================================
+      function drawStatusBar(ctx, w, lightBg) {
+        ctx.fillStyle = lightBg ? '#334155' : '#cbd5e1';
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('21:57', 16, 22);
+        ctx.textAlign = 'right';
+        ctx.fillText('AURA 5G · 98%', w - 16, 22);
+      }
+
+      function drawPhoneScreen(entry, t) {
+        const ctx = entry.ctx;
+        const w = entry.canvas.width;
+        const h = entry.canvas.height;
+        const mode = entry.cfg.mode;
+
+        if (mode === 'home') {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#f8fafc');
+          grad.addColorStop(1, '#e2e8f0');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          drawStatusBar(ctx, w, true);
+
+          // Glowing Sky-Blue Core Orb
+          const pulse = 1 + Math.sin(t * 2.6) * 0.08;
+          const orbR = 46 * pulse;
+          const og = ctx.createRadialGradient(w / 2 - 10, 175 - 10, 8, w / 2, 175, orbR + 18);
+          og.addColorStop(0, '#7dd3fc');
+          og.addColorStop(0.55, '#0284c7');
+          og.addColorStop(1, 'rgba(2, 132, 199, 0)');
+          ctx.fillStyle = og;
+          ctx.beginPath();
+          ctx.arc(w / 2, 175, orbR + 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '800 20px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('AURA OS v19.3', w / 2, 268);
+          ctx.fillStyle = '#0284c7';
+          ctx.font = '600 12px Inter, sans-serif';
+          ctx.fillText('Listening · Sky-Drive Ready', w / 2, 290);
+
+          // Bottom action cards
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(20, 320, w - 40, 52);
+          ctx.fillRect(20, 382, w - 40, 52);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 12px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('Voice Core: Gemini Live', 34, 344);
+          ctx.fillText('Companions: Maya, Nova, Lyra', 34, 406);
+          ctx.fillStyle = '#64748b';
+          ctx.font = '500 10px Inter, sans-serif';
+          ctx.fillText('BYOK Mode · Zero Server Cost', 34, 360);
+          ctx.fillText('Live 2D Avatar Active', 34, 422);
+
+          // Cute Sky-Drive Cursor moving smoothly
+          const cx = w / 2 + Math.sin(t * 1.3) * 66;
+          const cy = 220 + Math.cos(t * 1.9) * 84;
+          ctx.fillStyle = '#0ea5e9';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + 14, cy + 10);
+          ctx.lineTo(cx + 6, cy + 12);
+          ctx.lineTo(cx + 3, cy + 19);
+          ctx.closePath();
+          ctx.fill();
+        } else if (mode === 'ultron' || mode === 'jarvis' || mode === 'argus') {
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(0, 0, w, h);
+          drawStatusBar(ctx, w, false);
+
+          const col = mode === 'ultron' ? '#ef4444' : mode === 'jarvis' ? '#38bdf8' : '#10b981';
+          const cx = w / 2;
+          const cy = 205;
+
+          // Glow halo
+          const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 88);
+          g.addColorStop(0, col);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.globalAlpha = 0.45;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 88, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Rotating tech rings or hex
+          ctx.strokeStyle = col;
+          for (let r = 0; r < 3; r++) {
+            ctx.lineWidth = 2.5 - r * 0.5;
+            ctx.beginPath();
+            const rad = 34 + r * 20;
+            const start = t * (r % 2 === 0 ? 1.4 : -1.1) + r;
+            ctx.arc(cx, cy, rad, start, start + Math.PI * 1.45);
+            ctx.stroke();
+          }
+
+          // Electric lightning or radar sweep
+          if (mode === 'ultron') {
+            ctx.strokeStyle = '#fca5a5';
+            ctx.lineWidth = 1.6;
+            for (let k = 0; k < 5; k++) {
+              const ang = t * 2 + k * 1.25;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx + Math.cos(ang) * 42, cy + Math.sin(ang) * 42);
+              ctx.lineTo(cx + Math.cos(ang + 0.2) * 72, cy + Math.sin(ang + 0.2) * 72);
+              ctx.stroke();
+            }
+          }
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 20px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(entry.cfg.shortName + ' CORE', cx, 330);
+          ctx.fillStyle = col;
+          ctx.font = '600 11px Inter, sans-serif';
+          ctx.fillText('60 FPS GPU · ACTIVE', cx, 352);
+
+          // Equalizer bars
+          for (let b = 0; b < 18; b++) {
+            const bh = 10 + Math.abs(Math.sin(t * 4.2 + b * 0.55)) * 34;
+            ctx.fillStyle = col;
+            ctx.fillRect(26 + b * 11.5, 442 - bh, 7, bh);
+          }
+        } else if (mode === 'auto') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, w, h);
+          drawStatusBar(ctx, w, false);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 17px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('24-Step Pro Engine', 20, 62);
+          ctx.fillStyle = '#818cf8';
+          ctx.font = '600 11px Inter, sans-serif';
+          ctx.fillText('UI Tree Hash Guard: Verified', 20, 82);
+
+          const steps = [
+            '01. Wake & AES Unlock',
+            '02. Capture Frame (Dedup)',
+            '03. Set-of-Mark Target #4',
+            '04. Curved Human Tap',
+            '05. Verify UI Tree Diff',
+            '06. Smart Voice Report'
+          ];
+          const activeIdx = Math.floor(t * 1.1) % steps.length;
+          steps.forEach(function (label, idx) {
+            const y = 110 + idx * 54;
+            ctx.fillStyle = idx === activeIdx ? '#312e81' : '#1e293b';
+            ctx.fillRect(18, y, w - 36, 42);
+            ctx.fillStyle = idx <= activeIdx ? '#34d399' : '#64748b';
+            ctx.beginPath();
+            ctx.arc(34, y + 21, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f1f5f9';
+            ctx.font = '600 12px Inter, sans-serif';
+            ctx.fillText(label, 48, y + 25);
+          });
+        } else if (mode === 'maya' || mode === 'nova' || mode === 'lyra' || mode === 'myra') {
+          // Dedicated AI Companion Screens (Maya, Nova, Lyra, Myra)
+          const palettes = {
+            maya: { bg1: '#1e1020', bg2: '#3b0d24', c1: '#fb7185', c2: '#fda4af', role: 'EMPATHETIC COMPANION', line: 'Always here to listen...' },
+            nova: { bg1: '#0c0a24', bg2: '#1e1b4b', c1: '#c084fc', c2: '#38bdf8', role: 'COSMIC INTELLIGENCE', line: 'Synthesizing live ideas...' },
+            lyra: { bg1: '#18102b', bg2: '#2e1a12', c1: '#fbbf24', c2: '#a78bfa', role: 'EVI EMOTIONAL VOICE', line: 'Expressive cadence active' },
+            myra: { bg1: '#071d1d', bg2: '#0f2e2b', c1: '#2dd4bf', c2: '#6ee7b7', role: 'DAILY CO-PILOT', line: '3 tasks synced for today' }
+          };
+          const pal = palettes[mode];
+          const bg = ctx.createLinearGradient(0, 0, 0, h);
+          bg.addColorStop(0, pal.bg1);
+          bg.addColorStop(1, pal.bg2);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+          drawStatusBar(ctx, w, false);
+
+          const cx = w / 2;
+          const cy = 190;
+
+          // Flowing animated aura orb
+          const auraR = 64 + Math.sin(t * 2.5) * 8;
+          const ag = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraR);
+          ag.addColorStop(0, pal.c2);
+          ag.addColorStop(0.55, pal.c1);
+          ag.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Orbiting silk rings / harmonic wave
+          ctx.strokeStyle = pal.c2;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let x = 22; x <= w - 22; x += 4) {
+            const wy = 290 + Math.sin(x * 0.055 + t * 4.0) * 14 * Math.sin((x / w) * Math.PI);
+            if (x === 22) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = pal.c1;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let x = 22; x <= w - 22; x += 4) {
+            const wy = 290 + Math.cos(x * 0.045 - t * 3.2) * 10 * Math.sin((x / w) * Math.PI);
+            if (x === 22) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+
+          // Companion Name & Role
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(entry.cfg.shortName, cx, 355);
+
+          ctx.fillStyle = pal.c1;
+          ctx.font = '700 11px Inter, sans-serif';
+          ctx.fillText(pal.role, cx, 378);
+
+          // Live subtitle pill
+          ctx.fillStyle = 'rgba(255,255,255,0.10)';
+          ctx.fillRect(24, 404, w - 48, 38);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '500 11px Inter, sans-serif';
+          ctx.fillText(pal.line, cx, 427);
+        } else if (mode === 'live2d') {
+          // LIVE 2D INTERACTIVE ANIMATED COMPANION AVATAR
+          const bg = ctx.createLinearGradient(0, 0, 0, h);
+          bg.addColorStop(0, '#160d29');
+          bg.addColorStop(0.55, '#2b1240');
+          bg.addColorStop(1, '#0f172a');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+          drawStatusBar(ctx, w, false);
+
+          const cx = w / 2;
+          const breathY = Math.sin(t * 2.2) * 4.5;
+          const headSway = Math.sin(t * 1.1) * 3.5;
+
+          // Back halo behind Live 2D character
+          const halo = ctx.createRadialGradient(cx, 190, 15, cx, 190, 105);
+          halo.addColorStop(0, 'rgba(236, 72, 153, 0.55)');
+          halo.addColorStop(0.6, 'rgba(99, 102, 241, 0.22)');
+          halo.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(cx, 190, 105, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.translate(cx + headSway, 185 + breathY);
+
+          // Shoulders / Futuristic Jacket
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(-64, 128);
+          ctx.quadraticCurveTo(-48, 72, 0, 68);
+          ctx.quadraticCurveTo(48, 72, 64, 128);
+          ctx.closePath();
+          ctx.fill();
+
+          // Glowing cyan collar trim
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-28, 76);
+          ctx.lineTo(0, 96);
+          ctx.lineTo(28, 76);
+          ctx.stroke();
+
+          // Back flowing hair
+          ctx.fillStyle = '#312e81';
+          ctx.beginPath();
+          ctx.ellipse(0, 8, 62, 74, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Neck
+          ctx.fillStyle = '#fde2d2';
+          ctx.fillRect(-11, 46, 22, 28);
+
+          // Face contour
+          ctx.fillStyle = '#ffe8db';
+          ctx.beginPath();
+          ctx.ellipse(0, 8, 42, 48, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Soft blush
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(-22, 18, 9, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(22, 18, 9, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eyes with realistic periodic blinking
+          const blinkCycle = t % 3.6;
+          const isBlink = blinkCycle > 3.44;
+          [-17, 17].forEach(function (ex) {
+            if (isBlink) {
+              ctx.strokeStyle = '#1e1b4b';
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.moveTo(ex - 9, 6);
+              ctx.quadraticCurveTo(ex, 10, ex + 9, 6);
+              ctx.stroke();
+            } else {
+              // Sclera
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.ellipse(ex, 6, 9, 10.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              // Iris (glowing violet-sky)
+              ctx.fillStyle = '#6366f1';
+              ctx.beginPath();
+              ctx.arc(ex + headSway * 0.25, 7, 6.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(ex + headSway * 0.25, 9, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+              // Specular sparkle
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(ex - 2.5, 3.5, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+
+          // Animated lip-sync mouth
+          const talkOpen = 2 + Math.abs(Math.sin(t * 9.5)) * 6.5;
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath();
+          ctx.ellipse(0, 30, 7.5, talkOpen * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Front Hair Bangs
+          ctx.fillStyle = '#4338ca';
+          ctx.beginPath();
+          ctx.moveTo(-46, -6);
+          ctx.quadraticCurveTo(-34, -52, 0, -52);
+          ctx.quadraticCurveTo(34, -52, 46, -6);
+          ctx.lineTo(30, -24);
+          ctx.lineTo(14, -10);
+          ctx.lineTo(0, -26);
+          ctx.lineTo(-16, -10);
+          ctx.lineTo(-30, -22);
+          ctx.closePath();
+          ctx.fill();
+
+          // Futuristic glowing hair clip
+          ctx.fillStyle = '#ec4899';
+          ctx.fillRect(18, -32, 16, 5);
+          ctx.restore();
+
+          // Live 2D HUD Footer
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 18px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('LIVE 2D AVATAR', cx, 358);
+          ctx.fillStyle = '#f472b6';
+          ctx.font = '700 11px Inter, sans-serif';
+          ctx.fillText('LIP-SYNC · BLINK · 60 FPS', cx, 378);
+
+          // Audio waveform bar
+          for (let i = 0; i < 16; i++) {
+            const bh = 6 + Math.abs(Math.sin(t * 7 + i * 0.6)) * 22;
+            ctx.fillStyle = i % 2 === 0 ? '#ec4899' : '#38bdf8';
+            ctx.fillRect(34 + i * 12, 434 - bh, 7, bh);
+          }
+        }
+
+        entry.tex.needsUpdate = true;
+      }
+
+      function drawLaptopScreen(t) {
+        const ctx = laptopCtx;
+        const w = laptopCanvas.width;
+        const h = laptopCanvas.height;
+
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#0b1120');
+        g.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        // Window bar
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, w, 34);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 14px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('AURA OS COUNTER TERMINAL', 16, 22);
+
+        if (!appState.laptopLoggedIn) {
+          // Login prompt on 3D laptop
+          const pulse = 26 + Math.sin(t * 3) * 3;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(w / 2, 108, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('LOGIN TO AURA OS', w / 2, 178);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '600 15px Inter, sans-serif';
+          ctx.fillText('Click Laptop -> Sign In -> Pay or Download APK', w / 2, 210);
+
+          ctx.fillStyle = '#0ea5e9';
+          ctx.fillRect(w / 2 - 110, 236, 220, 44);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 16px Inter, sans-serif';
+          ctx.fillText('OPEN TERMINAL', w / 2, 264);
+        } else {
+          // Logged in AURA OS Dashboard on 3D laptop
+          ctx.fillStyle = '#34d399';
+          ctx.font = '700 15px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('ONLINE · ' + appState.laptopUser.name.toUpperCase(), 24, 68);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 26px Inter, sans-serif';
+          ctx.fillText('AURA OS v19.3.0 READY', 24, 108);
+
+          // Left box: Pay Pass
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+          ctx.fillRect(24, 136, 220, 146);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(24, 136, 220, 146);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 18px Inter, sans-serif';
+          ctx.fillText(appState.passActivated ? 'PASS ACTIVATED' : 'FOUNDING PASS', 40, 176);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '800 26px Inter, sans-serif';
+          ctx.fillText(appState.passActivated ? 'VERIFIED' : 'INR 50', 40, 216);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '500 13px Inter, sans-serif';
+          ctx.fillText('Click to Manage Pass', 40, 254);
+
+          // Right box: Download APK
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+          ctx.fillRect(268, 136, 220, 146);
+          ctx.strokeStyle = '#34d399';
+          ctx.strokeRect(268, 136, 220, 146);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 18px Inter, sans-serif';
+          ctx.fillText('DIRECT DOWNLOAD', 284, 176);
+          ctx.fillStyle = '#34d399';
+          ctx.font = '800 22px Inter, sans-serif';
+          ctx.fillText('AURA_OS.APK', 284, 216);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '500 13px Inter, sans-serif';
+          ctx.fillText('Free Android Package', 284, 254);
+        }
+
+        laptopTex.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 10. FREE-ROAM CAMERA (WALK ANYWHERE + PAN + CLICK FLOOR + ORBIT + ZOOM)
+      // =========================================================================
+      const camState = {
+        target: new THREE.Vector3(0, 1.35, -1.2),
+        desiredTarget: new THREE.Vector3(0, 1.35, -1.2),
+        yaw: 0,
+        desiredYaw: 0,
+        pitch: 0.28,
+        desiredPitch: 0.28,
+        dist: 12.2,
+        desiredDist: 12.2
+      };
+
+      function clampTarget(v) {
+        v.x = Math.max(-9.6, Math.min(9.6, v.x));
+        v.z = Math.max(-7.4, Math.min(7.4, v.z));
+        v.y = Math.max(0.85, Math.min(3.2, v.y));
+      }
+
+      const PRESETS = {
+        overview: { target: [0, 1.35, -1.2], yaw: 0, pitch: 0.28, dist: 12.4 },
+        counter: { target: [0, 1.42, -5.55], yaw: 0, pitch: 0.20, dist: 2.35 },
+        companions: { target: [5.5, 1.45, -0.1], yaw: -0.95, pitch: 0.24, dist: 6.2 },
+        cores: { target: [-5.5, 1.45, -0.1], yaw: 0.95, pitch: 0.24, dist: 6.2 },
+        live2d: { target: [1.8, 1.72, -0.4], yaw: -0.15, pitch: 0.12, dist: 2.5 },
+        reel: { target: [0, 1.45, -1.4], yaw: 0.3, pitch: 0.24, dist: 11.2 }
+      };
+
+      function goToPreset(name) {
+        appState.activePreset = name;
+        appState.reelMode = (name === 'reel');
+        const p = PRESETS[name] || PRESETS.overview;
+        camState.desiredTarget.set(p.target[0], p.target[1], p.target[2]);
+        camState.desiredYaw = p.yaw;
+        camState.desiredPitch = p.pitch;
+        camState.desiredDist = p.dist;
+
+        document.querySelectorAll('.cam-preset').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-cam') === name);
+        });
+      }
+
+      function focusPhone(phoneId, openDrawer) {
+        const cfg = PHONES.find(function (p) { return p.id === phoneId; });
+        if (!cfg) return;
+        appState.selectedPhoneId = phoneId;
+        appState.reelMode = false;
+        const focusY = cfg.pos.y + (cfg.isPedestal ? 0.82 : 0.72);
+        camState.desiredTarget.set(cfg.pos.x, focusY, cfg.pos.z);
+        camState.desiredYaw = cfg.rotY;
+        camState.desiredPitch = 0.14;
+        camState.desiredDist = cfg.isPedestal ? 2.55 : 2.35;
+
+        document.querySelectorAll('.phone-chip').forEach(function (c) {
+          c.classList.toggle('active', Number(c.getAttribute('data-phone')) === phoneId);
+        });
+        playBellChime(660, 990);
+        if (openDrawer) openInspector(cfg);
+      }
+
+      // Keyboard & On-screen Walk state
+      const keysDown = {};
+      const walkBtnState = { fwd: false, back: false, left: false, right: false };
+
+      window.addEventListener('keydown', function (e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+        keysDown[e.code] = true;
+        if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) !== -1) {
+          appState.reelMode = false;
+        }
+      });
+      window.addEventListener('keyup', function (e) {
+        keysDown[e.code] = false;
+      });
+
+      document.querySelectorAll('.walk-btn').forEach(function (btn) {
+        const dir = btn.getAttribute('data-walk');
+        const start = function (ev) {
+          ev.preventDefault();
+          appState.reelMode = false;
+          walkBtnState[dir] = true;
+          btn.classList.add('pressed');
+        };
+        const stop = function () {
+          walkBtnState[dir] = false;
+          btn.classList.remove('pressed');
+        };
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('touchstart', start, { passive: false });
+        window.addEventListener('mouseup', stop);
+        window.addEventListener('touchend', stop);
+      });
+
+      // Pointer & Touch Orbit / Pan / Floor Click-to-Walk / Raycast
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      let isDragging = false;
+      let isPanning = false;
+      let downX = 0;
+      let downY = 0;
+      let lastX = 0;
+      let lastY = 0;
+      let movedDist = 0;
+      let pinchStartDist = 0;
+
+      const domEl = renderer.domElement;
+      domEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+      domEl.addEventListener('pointerdown', function (e) {
+        isDragging = true;
+        isPanning = (e.button === 2 || e.shiftKey);
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        movedDist = 0;
+      });
+
+      window.addEventListener('pointermove', function (e) {
+        if (isDragging) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          movedDist += Math.hypot(dx, dy);
+          lastX = e.clientX;
+          lastY = e.clientY;
+          appState.reelMode = false;
+
+          if (isPanning) {
+            const panScale = camState.desiredDist * 0.0018;
+            const forward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+            const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+            camState.desiredTarget.addScaledVector(right, -dx * panScale);
+            camState.desiredTarget.addScaledVector(forward, dy * panScale);
+            clampTarget(camState.desiredTarget);
+          } else {
+            camState.desiredYaw -= dx * 0.0055;
+            camState.desiredPitch = Math.max(-0.04, Math.min(1.08, camState.desiredPitch + dy * 0.0045));
+          }
+          return;
+        }
+
+        // Hover tooltip raycast
+        const rect = domEl.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        const tip = document.getElementById('tooltip');
+        if (hits.length > 0) {
+          const u = hits[0].object.userData;
+          document.getElementById('tooltip-title').textContent = u.title;
+          document.getElementById('tooltip-sub').textContent = u.sub;
+          tip.style.left = e.clientX + 'px';
+          tip.style.top = e.clientY + 'px';
+          tip.classList.remove('hidden', 'opacity-0');
+          domEl.style.cursor = 'pointer';
+        } else {
+          tip.classList.add('hidden', 'opacity-0');
+          domEl.style.cursor = 'grab';
+        }
+      });
+
+      window.addEventListener('pointerup', function (e) {
+        if (!isDragging) return;
+        isDragging = false;
+        isPanning = false;
+        if (movedDist > 7) return;
+
+        // Short tap / click -> Check interactive phone/laptop first, else walk to clicked floor point!
+        const rect = domEl.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length > 0) {
+          const u = hits[0].object.userData;
+          if (u.type === 'phone') {
+            focusPhone(u.phoneId, true);
+          } else if (u.type === 'laptop') {
+            goToPreset('counter');
+            playBellChime(740, 1108);
+            openLaptopModal();
+          }
+          return;
+        }
+
+        const floorHits = raycaster.intersectObject(floorMesh, false);
+        if (floorHits.length > 0) {
+          const pt = floorHits[0].point;
+          appState.reelMode = false;
+          camState.desiredTarget.set(pt.x, 1.35, pt.z);
+          clampTarget(camState.desiredTarget);
+          walkRipple.position.set(pt.x, 0.025, pt.z);
+          walkRippleAge = 0;
+        }
+      });
+
+      domEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        appState.reelMode = false;
+        camState.desiredDist = Math.max(1.8, Math.min(15.5, camState.desiredDist + e.deltaY * 0.008));
+      }, { passive: false });
+
+      domEl.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', function (e) {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          const cur = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const diff = pinchStartDist - cur;
+          camState.desiredDist = Math.max(1.8, Math.min(15.5, camState.desiredDist + diff * 0.02));
+          pinchStartDist = cur;
+        }
+      }, { passive: true });
+
+      // =========================================================================
+      // 11. DAY / NIGHT STORE LIGHTING SLIDER
+      // =========================================================================
+      function applyLighting(val) {
+        appState.lightingValue = val;
+        const t = val / 100;
+        const label = document.getElementById('lighting-label');
+
+        let bgHex, sunColor, sunInt, hemiInt, fogColor;
+        if (t < 0.33) {
+          bgHex = 0xe8f1fa;
+          sunColor = 0xffffff;
+          sunInt = 0.78;
+          hemiInt = 0.56;
+          fogColor = 0xe8f1fa;
+          label.textContent = 'Morning Daylight · 9:30 AM';
+        } else if (t < 0.62) {
+          bgHex = 0xf0ece6;
+          sunColor = 0xffe4c4;
+          sunInt = 0.72;
+          hemiInt = 0.50;
+          fogColor = 0xf0ece6;
+          label.textContent = 'Golden Sunset · 6:15 PM';
+        } else if (t < 0.82) {
+          bgHex = 0x1e293b;
+          sunColor = 0xf97316;
+          sunInt = 0.68;
+          hemiInt = 0.45;
+          fogColor = 0x1e293b;
+          label.textContent = 'Evening Lounge · 8:45 PM';
+        } else {
+          bgHex = 0x090f1f;
+          sunColor = 0x6366f1;
+          sunInt = 0.42;
+          hemiInt = 0.32;
+          fogColor = 0x090f1f;
+          label.textContent = 'Midnight Launch · 12:00 AM';
+        }
+
+        scene.background.setHex(bgHex);
+        scene.fog.color.setHex(fogColor);
+        sunLight.color.setHex(sunColor);
+        sunLight.intensity = sunInt;
+        hemiLight.intensity = hemiInt;
+
+        const nightBoost = t > 0.6 ? 1.15 : 0.35;
+        accentLightCyan.intensity = nightBoost;
+        accentLightPink.intensity = nightBoost;
+        counterLight.intensity = nightBoost;
+      }
+
+      document.getElementById('lighting-slider').addEventListener('input', function (e) {
+        applyLighting(Number(e.target.value));
+      });
+      applyLighting(44);
+
+      // =========================================================================
+      // 12. INSPECTOR DRAWER, LAPTOP PORTAL & CHECKOUT FLOWS
+      // =========================================================================
+      const inspectorDrawer = document.getElementById('inspector-drawer');
+      const inspectorCanvas = document.getElementById('inspector-preview');
+      const inspectorCtx = inspectorCanvas.getContext('2d');
+      let inspectedPhoneId = null;
+
+      function openInspector(cfg) {
+        inspectedPhoneId = cfg.id;
+        document.getElementById('insp-badge').textContent = cfg.badge;
+        document.getElementById('insp-title').textContent = cfg.name;
+        document.getElementById('insp-subtitle').textContent = cfg.subtitle;
+        document.getElementById('insp-desc').textContent = cfg.desc;
+
+        const specsEl = document.getElementById('insp-specs');
+        specsEl.innerHTML = '';
+        cfg.specs.forEach(function (pair) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-slate-100/90';
+          row.innerHTML = '<span class="text-slate-500 font-medium">' + pair[0] + '</span><span class="text-slate-900 font-bold">' + pair[1] + '</span>';
+          specsEl.appendChild(row);
+        });
+
+        inspectorDrawer.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-close-inspector').addEventListener('click', function () {
+        inspectorDrawer.classList.add('hidden');
+        inspectedPhoneId = null;
+      });
+      document.getElementById('btn-insp-buy').addEventListener('click', function () {
+        inspectorDrawer.classList.add('hidden');
+        openCheckoutModal();
+      });
+      document.getElementById('btn-insp-laptop').addEventListener('click', function () {
+        inspectorDrawer.classList.add('hidden');
+        goToPreset('counter');
+        openLaptopModal();
+      });
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2800);
+      }
+
+      // Laptop Modal
+      const laptopModal = document.getElementById('laptop-modal');
+      function openLaptopModal() {
+        laptopModal.classList.remove('hidden');
+        laptopModal.classList.add('flex');
+        syncLaptopViews();
+      }
+      function closeLaptopModal() {
+        laptopModal.classList.add('hidden');
+        laptopModal.classList.remove('flex');
+      }
+      function syncLaptopViews() {
+        const loginView = document.getElementById('laptop-login-view');
+        const osView = document.getElementById('laptop-os-view');
+        if (appState.laptopLoggedIn) {
+          loginView.classList.add('hidden');
+          osView.classList.remove('hidden');
+          const initials = appState.laptopUser.name.split(' ').map(function (s) { return s[0] || ''; }).join('').slice(0, 2).toUpperCase() || 'AU';
+          document.getElementById('os-user-avatar').textContent = initials;
+          document.getElementById('os-user-greeting').textContent = 'Welcome, ' + appState.laptopUser.name;
+          document.getElementById('os-user-email').textContent = appState.laptopUser.email + ' · AURA OS v19.3.0 Online';
+        } else {
+          loginView.classList.remove('hidden');
+          osView.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('btn-open-laptop').addEventListener('click', function () {
+        goToPreset('counter');
+        playBellChime(740, 1108);
+        openLaptopModal();
+      });
+      document.getElementById('chip-counter').addEventListener('click', function () {
+        goToPreset('counter');
+        playBellChime(740, 1108);
+        openLaptopModal();
+      });
+      document.getElementById('btn-close-laptop').addEventListener('click', closeLaptopModal);
+
+      document.getElementById('laptop-login-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const nameVal = document.getElementById('login-name').value.trim() || 'Founder';
+        const emailVal = document.getElementById('login-email').value.trim() || 'founder@auraos.app';
+        appState.laptopUser = { name: nameVal, email: emailVal };
+        appState.laptopLoggedIn = true;
+        document.getElementById('co-name').value = nameVal;
+        document.getElementById('co-email').value = emailVal;
+        syncLaptopViews();
+        playBellChime(587, 880);
+        showToast('AURA OS booted on Counter Laptop');
+      });
+
+      document.getElementById('btn-laptop-logout').addEventListener('click', function () {
+        appState.laptopLoggedIn = false;
+        syncLaptopViews();
+      });
+
+      document.getElementById('btn-laptop-pay').addEventListener('click', function () {
+        closeLaptopModal();
+        openCheckoutModal();
+      });
+
+      // Direct APK Download simulator (creates a clean release info package or triggers download)
+      let dlTimer = null;
+      function triggerApkDownload() {
+        const wrap = document.getElementById('download-progress-wrap');
+        const bar = document.getElementById('download-bar');
+        const pctEl = document.getElementById('download-pct');
+        const statusEl = document.getElementById('download-status-text');
+        if (wrap) wrap.classList.remove('hidden');
+
+        let pct = 0;
+        clearInterval(dlTimer);
+        dlTimer = setInterval(function () {
+          pct += 18;
+          if (pct >= 100) {
+            pct = 100;
+            clearInterval(dlTimer);
+            if (bar) bar.style.width = '100%';
+            if (pctEl) pctEl.textContent = '100%';
+            if (statusEl) statusEl.textContent = 'Ready — Opening GitHub Release';
+            playBellChime(660, 1046);
+            showToast('AURA OS v19.3.0 Release Package Ready');
+            // Generate a lightweight installer manifest file so user sees immediate download feedback
+            try {
+              const info = [
+                'AURA OS v19.3.0 — Official Flagship Release',
+                'User: ' + appState.laptopUser.name + ' (' + appState.laptopUser.email + ')',
+                'Includes: Home Core, Maya, Nova, Lyra, Myra, Live 2D Avatar, ULTRON, JARVIS, ARGUS, 24-Step Auto',
+                'GitHub Releases: https://github.com/tahirsiddique4188-arch/AURA_ORIGNAL/releases',
+                'Pass Status: ' + (appState.passActivated ? 'ACTIVATED (' + appState.passId + ')' : 'DIRECT PREVIEW DOWNLOAD')
+              ].join('\n');
+              const blob = new Blob([info], { type: 'text/plain' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'AURA_OS_v19.3.0_Installer_Link.txt';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+            } catch (err) {
+              // Fallback silent
+            }
+          } else {
+            if (bar) bar.style.width = pct + '%';
+            if (pctEl) pctEl.textContent = pct + '%';
+            if (statusEl) statusEl.textContent = 'Fetching AURA OS v19.3.0...';
+          }
+        }, 140);
+      }
+
+      document.getElementById('btn-laptop-download').addEventListener('click', triggerApkDownload);
+      document.getElementById('btn-receipt-download').addEventListener('click', function () {
+        triggerApkDownload();
+      });
+
+      // Checkout Modal
+      const checkoutModal = document.getElementById('checkout-modal');
+      function openCheckoutModal() {
+        document.getElementById('checkout-form-view').classList.remove('hidden');
+        document.getElementById('checkout-receipt-view').classList.add('hidden');
+        checkoutModal.classList.remove('hidden');
+        checkoutModal.classList.add('flex');
+      }
+      function closeCheckoutModal() {
+        checkoutModal.classList.add('hidden');
+        checkoutModal.classList.remove('flex');
+      }
+
+      document.getElementById('btn-get-pass').addEventListener('click', openCheckoutModal);
+      document.getElementById('btn-close-checkout').addEventListener('click', closeCheckoutModal);
+      document.getElementById('btn-done-receipt').addEventListener('click', closeCheckoutModal);
+
+      document.querySelectorAll('.tier-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          const tier = card.getAttribute('data-tier');
+          appState.selectedTier = tier;
+          document.querySelectorAll('.tier-card').forEach(function (c) {
+            const active = c.getAttribute('data-tier') === tier;
+            c.classList.toggle('border-sky-500', active);
+            c.classList.toggle('bg-sky-50/70', active);
+            c.classList.toggle('border-slate-200', !active);
+            c.classList.toggle('bg-white', !active);
+          });
+          document.getElementById('btn-submit-checkout').textContent =
+            tier === 'creator' ? 'Complete Order · ₹199' : 'Complete Order · ₹50';
+        });
+      });
+
+      document.getElementById('checkout-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = document.getElementById('co-name').value.trim() || 'Founder';
+        const email = document.getElementById('co-email').value.trim() || 'founder@auraos.app';
+        const price = appState.selectedTier === 'creator' ? '₹199' : '₹50';
+        const tierLabel = appState.selectedTier === 'creator' ? 'Creator Edition' : 'Founding Pass';
+        const passId = 'AURA-2027-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+
+        appState.laptopUser = { name: name, email: email };
+        appState.laptopLoggedIn = true;
+        appState.passActivated = true;
+        appState.passId = passId;
+
+        document.getElementById('receipt-summary').textContent = tierLabel + ' (' + price + ') confirmed for ' + name;
+        document.getElementById('receipt-pass-id').textContent = passId;
+        document.getElementById('checkout-form-view').classList.add('hidden');
+        document.getElementById('checkout-receipt-view').classList.remove('hidden');
+        playBellChime(660, 1046);
+      });
+
+      document.getElementById('btn-copy-pass').addEventListener('click', function () {
+        const text = document.getElementById('receipt-pass-id').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast('Pass ID copied: ' + text);
+          }).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(str) {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast('Pass ID copied: ' + str);
+      }
+
+      // Wire top camera presets & bottom phone chips & sound button
+      document.querySelectorAll('.cam-preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          goToPreset(btn.getAttribute('data-cam'));
+          playBellChime(520, 780);
+        });
+      });
+
+      document.querySelectorAll('.phone-chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          focusPhone(Number(btn.getAttribute('data-phone')), true);
+        });
+      });
+
+      document.getElementById('btn-sound').addEventListener('click', function () {
+        appState.soundEnabled = !appState.soundEnabled;
+        document.getElementById('icon-sound-off').classList.toggle('hidden', appState.soundEnabled);
+        document.getElementById('icon-sound-on').classList.toggle('hidden', !appState.soundEnabled);
+        document.getElementById('sound-label').textContent = appState.soundEnabled ? 'Sound On' : 'Sound Off';
+        if (appState.soundEnabled) playBellChime(660, 990);
+      });
+
+      // =========================================================================
+      // 13. MAIN ANIMATION LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+      let screenAccum = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now * 0.001;
+
+        // Free-roam WASD / Arrow / On-Screen D-Pad movement
+        const moveSpeed = 5.4 * dt;
+        const forward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+        const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+        let moved = false;
+        if (keysDown.KeyW || keysDown.ArrowUp || walkBtnState.fwd) {
+          camState.desiredTarget.addScaledVector(forward, moveSpeed);
+          moved = true;
+        }
+        if (keysDown.KeyS || keysDown.ArrowDown || walkBtnState.back) {
+          camState.desiredTarget.addScaledVector(forward, -moveSpeed);
+          moved = true;
+        }
+        if (keysDown.KeyD || keysDown.ArrowRight || walkBtnState.right) {
+          camState.desiredTarget.addScaledVector(right, moveSpeed);
+          moved = true;
+        }
+        if (keysDown.KeyA || keysDown.ArrowLeft || walkBtnState.left) {
+          camState.desiredTarget.addScaledVector(right, -moveSpeed);
+          moved = true;
+        }
+        if (moved) clampTarget(camState.desiredTarget);
+
+        // Reel Orbit gentle cinematic rotation
+        if (appState.reelMode) {
+          camState.desiredYaw += dt * 0.24;
+        }
+
+        // Smooth camera interpolation
+        const ease = 1 - Math.exp(-7.5 * dt);
+        camState.target.lerp(camState.desiredTarget, ease);
+        camState.yaw += (camState.desiredYaw - camState.yaw) * ease;
+        camState.pitch += (camState.desiredPitch - camState.pitch) * ease;
+        camState.dist += (camState.desiredDist - camState.dist) * ease;
+
+        const camX = camState.target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+        const camY = camState.target.y + Math.sin(camState.pitch) * camState.dist;
+        const camZ = camState.target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+
+        camera.position.set(
+          Math.max(-10.8, Math.min(10.8, camX)),
+          Math.max(0.85, Math.min(6.4, camY)),
+          Math.max(-8.1, Math.min(9.2, camZ))
+        );
+        camera.lookAt(camState.target);
+
+        // Floor click-to-walk ripple fade
+        if (walkRippleAge < 1) {
+          walkRippleAge += dt * 1.8;
+          const s = 1 + walkRippleAge * 2.2;
+          walkRipple.scale.set(s, s, 1);
+          walkRipple.material.opacity = Math.max(0, 1 - walkRippleAge);
+        }
+
+        // Subtle pedestal ring pulse & dust drift
+        heroRings.forEach(function (ring, idx) {
+          const s = 1 + Math.sin(t * 2.2 + idx * 1.5) * 0.018;
+          ring.scale.set(s, s, 1);
+        });
+        dustPoints.rotation.y = t * 0.015;
+
+        // 30 Hz screen redraw for all 10 phones + counter laptop
+        screenAccum += dt;
+        if (screenAccum >= 1 / 30) {
+          screenAccum = 0;
+          for (let i = 0; i < phoneScreenEntries.length; i++) {
+            drawPhoneScreen(phoneScreenEntries[i], t);
+          }
+          drawLaptopScreen(t);
+
+          // Mirror live canvas to inspector preview if open
+          if (inspectedPhoneId !== null) {
+            const ent = phoneScreenEntries[inspectedPhoneId];
+            if (ent) {
+              inspectorCtx.clearRect(0, 0, inspectorCanvas.width, inspectorCanvas.height);
+              inspectorCtx.drawImage(ent.canvas, 0, 0, inspectorCanvas.width, inspectorCanvas.height);
+            }
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', function () {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Kick off initial screen draw immediately so first frame is never blank
+      for (let i = 0; i < phoneScreenEntries.length; i++) {
+        drawPhoneScreen(phoneScreenEntries[i], 0.5);
+      }
+      drawLaptopScreen(0.5);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
